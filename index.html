@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1-2-3 Learning Game</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <!-- Load Bengali font -->
+    <link href="https://fonts.maateen.me/kalpurush/font.css" rel="stylesheet">
+    <style>
+        /* Set default font */
+        body {
+            font-family: 'Inter', 'Kalpurush', sans-serif;
+            touch-action: manipulation; /* Prevent double tap zoom on mobile */
+        }
+        
+        /* Custom class for the bouncy animation */
+        @keyframes bounce-in {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .bounce-in {
+            animation: bounce-in 0.3s ease-out;
+        }
+        
+        /* Custom class for the shake animation */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            50% { transform: translateX(10px); }
+            75% { transform: translateX(-10px); }
+        }
+        .shake {
+            animation: shake 0.3s ease-in-out;
+        }
+
+        /* Custom class for confetti */
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            opacity: 0.7;
+            border-radius: 50%;
+            animation: fall 1s ease-out forwards;
+        }
+        @keyframes fall {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(200px) scale(0); opacity: 0; }
+        }
+
+        /* Make the drawing canvas responsive */
+        #draw-canvas-wrapper {
+            position: relative;
+            width: 100%;
+            padding-top: 75%; /* 4:3 Aspect Ratio */
+            height: 0;
+            border-radius: 0.5rem; /* rounded-lg */
+            overflow: hidden; /* Ensure canvas stays within rounded border */
+        }
+        #draw-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Simple styling for the game mode select */
+        #game-mode {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%236b7280%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-13%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2013l128%20128c3.6%203.6%207.8%205.4%2013%205.4s9.4-1.8%2013-5.4L287%2095c3.6-3.6%205.4-7.8%205.4-13%200-5-1.8-9.2-5.4-12.8z%22%2F%3E%3C%2Fsvg%3E');
+            background-repeat: no-repeat;
+            background-position: right .7rem center;
+            background-size: .65em auto;
+            padding-right: 2.5rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 flex flex-col items-center justify-center min-h-screen p-4 transition-colors duration-500">
+
+    <!-- Main Game Container -->
+    <div class="w-full max-w-4xl mx-auto">
+
+        <!-- Developer Credit -->
+        <div class="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white text-center text-sm font-semibold py-1 rounded-t-lg shadow-md">
+            Game by Rony and Raadid
+        </div>
+
+        <!-- Header: Language Toggle and Title -->
+        <header class="flex flex-col sm:flex-row justify-between items-center mb-4 p-4 bg-white rounded-b-lg shadow-md gap-4">
+            <!-- Title and Game Mode -->
+            <div class="flex flex-col items-center sm:items-start">
+                <h1 id="game-title" class="text-3xl font-bold text-blue-600">Counting Game</h1>
+                <select id="game-mode" class="mt-2 text-sm font-semibold border border-gray-300 rounded-lg py-1 px-3 bg-gray-50 text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                    <option id="mode-counting" value="counting">Counting</option>
+                    <option id="mode-addition" value="addition">Addition (+)</option>
+                    <option id="mode-subtraction" value="subtraction">Subtraction (-)</option>
+                    <option id="mode-multiplication" value="multiplication">Multiplication (×)</option>
+                    <option id="mode-division" value="division">Division (÷)</option>
+                    <option id="mode-alphabet" value="alphabet">Alphabet (A-Z)</option>
+                </select>
+            </div>
+            <!-- Language Buttons -->
+            <div class="flex space-x-2">
+                <button id="lang-button-en" class="px-4 py-2 bg-blue-500 text-white rounded-lg font-semibold opacity-50" disabled>EN</button>
+                <button id="lang-button-bn" class="px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg font-semibold">BN</button>
+            </div>
+        </header>
+
+        <!-- Main Content Area: Game + Drawing -->
+        <div class="flex flex-col lg:flex-row lg:space-x-4 mt-4">
+
+            <!-- Left Side: Counting Game -->
+            <div class="lg:w-1/2">
+                <!-- Big Number Display -->
+                <div id="number-display" class="text-9xl font-black text-center text-blue-400 mb-4" style="line-height: 1;">
+                    1
+                </div>
+
+                <!-- Instruction Text -->
+                <p id="instruction-text" class="text-2xl font-bold text-center mb-4">
+                    Let's find 1 🚗!
+                </p>
+
+                <!-- Object Container -->
+                <div id="object-container" class="flex flex-wrap justify-center items-center gap-4 p-4 bg-white rounded-lg shadow-md min-h-[200px]">
+                    <!-- Objects or Answer Buttons will be injected here by JS -->
+                </div>
+
+                <!-- Feedback Message -->
+                <p id="feedback-message" class="text-xl font-bold text-center mt-4 min-h-[1.5em]">
+                    <!-- Feedback appears here -->
+                </p>
+
+                <!-- Next Button -->
+                <button id="next-button" class="w-full mt-4 bg-green-500 text-white text-3xl font-bold py-4 rounded-lg shadow-lg hidden">
+                    Next!
+                </button>
+            </div>
+
+            <!-- Right Side: Drawing Canvas -->
+            <div class="lg:w-1/2 mt-8 lg:mt-0">
+                <div class="flex justify-between items-center mb-2">
+                    <p id="draw-instruction" class="text-lg font-semibold">Now, try to draw it!</p>
+                    <button id="clear-button" class="px-4 py-2 bg-red-500 text-white rounded-lg font-semibold">Clear</button>
+                </div>
+                <!-- Wrapper for responsive canvas -->
+                <div id="draw-canvas-wrapper" class="bg-white rounded-lg shadow-md">
+                    <canvas id="draw-canvas"></canvas>
+                </div>
+            </div>
+
+        </div> <!-- End Main Content Area -->
+
+    </div> <!-- End Main Game Container -->
+    
+
+    <!-- Confetti Container -->
+    <div id="confetti-container" class="absolute top-1/2 left-1/2 w-0 h-0"></div>
+
+    <script>
+        // --- DOM Elements ---
+        const numberDisplay = document.getElementById('number-display');
+        const instructionText = document.getElementById('instruction-text');
+        const objectContainer = document.getElementById('object-container');
+        const feedbackMessage = document.getElementById('feedback-message');
+        const nextButton = document.getElementById('next-button');
+        const confettiContainer = document.getElementById('confetti-container');
+        const body = document.body;
+        const langButtonEN = document.getElementById('lang-button-en');
+        const langButtonBN = document.getElementById('lang-button-bn');
+        const gameTitle = document.getElementById('game-title');
+        const drawInstruction = document.getElementById('draw-instruction');
+        const clearButton = document.getElementById('clear-button');
+        const gameModeSelect = document.getElementById('game-mode');
+        
+        // Drawing Canvas Elements
+        const drawCanvasWrapper = document.getElementById('draw-canvas-wrapper');
+        const drawCanvas = document.getElementById('draw-canvas');
+        const ctx = drawCanvas.getContext('2d');
+
+        // --- Game State ---
+        let currentLevel = 1;
+        const maxLevel = 30; // Count up to 30
+        const maxObjects = 10; // Max objects to find is 10
+        let currentNumberToFind = 0;
+        let currentEmoji = '';
+        let countFound = 0;
+        let objects = [];
+        let currentLanguage = 'en';
+        let currentGameMode = 'counting'; // 'counting', 'addition', 'multiplication'
+        let itemToTrace = 1; // Number or Letter to show in drawing guide
+        let currentAnswer = 0; // For math games
+
+        // Drawing State
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        // --- Emojis & Colors ---
+        const emojis = ['🚗', '⚽', '🚀', '🦕', '🤖', '🚂', '🚁', '🧱', '🚜', '🎸'];
+        const colors = [
+            { bg: 'bg-gray-50', text: 'text-gray-800', display: 'text-blue-400', title: 'text-blue-600' },
+            { bg: 'bg-red-50', text: 'text-red-800', display: 'text-red-400', title: 'text-red-600' },
+            { bg: 'bg-yellow-50', text: 'text-yellow-800', display: 'text-yellow-400', title: 'text-yellow-600' },
+            { bg: 'bg-green-50', text: 'text-green-800', display: 'text-green-400', title: 'text-green-600' },
+            { bg: 'bg-purple-50', text: 'text-purple-800', display: 'text-purple-400', title: 'text-purple-600' },
+        ];
+        let colorIndex = 0;
+
+        // --- Alphabet Data ---
+        const alphabetData = [
+            { letter: 'A', name: { en: 'Apple', bn: 'আপেল' }, emoji: '🍎' },
+            { letter: 'B', name: { en: 'Ball', bn: 'বল' }, emoji: '⚽' },
+            { letter: 'C', name: { en: 'Car', bn: 'গাড়ি' }, emoji: '🚗' },
+            { letter: 'D', name: { en: 'Dinosaur', bn: 'ডাইনোসর' }, emoji: '🦕' },
+            { letter: 'E', name: { en: 'Egg', bn: 'ডিম' }, emoji: '🥚' },
+            { letter: 'F', name: { en: 'Fish', bn: 'মাছ' }, emoji: '🐟' },
+            { letter: 'G', name: { en: 'Guitar', bn: 'গিটার' }, emoji: '🎸' },
+            { letter: 'H', name: { en: 'Helicopter', bn: 'হেলিকপ্টার' }, emoji: '🚁' },
+            { letter: 'I', name: { en: 'Ice Cream', bn: 'আইসক্রিম' }, emoji: '🍦' },
+            { letter: 'J', name: { en: 'Jacket', bn: 'জ্যাকেট' }, emoji: '🧥' },
+            { letter: 'K', name: { en: 'Key', bn: 'চাবি' }, emoji: '🔑' },
+            { letter: 'L', name: { en: 'Lion', bn: 'সিংহ' }, emoji: '🦁' },
+            { letter: 'M', name: { en: 'Monkey', bn: 'বানর' }, emoji: '🐒' },
+            { letter: 'N', name: { en: 'Nose', bn: 'নাক' }, emoji: '👃' },
+            { letter: 'O', name: { en: 'Octopus', bn: 'অক্টোপাস' }, emoji: '🐙' },
+            { letter: 'P', name: { en: 'Pizza', bn: 'পিজা' }, emoji: '🍕' },
+            { letter: 'Q', name: { en: 'Queen', bn: 'রানী' }, emoji: '👑' },
+            { letter: 'R', name: { en: 'Rocket', bn: 'রকেট' }, emoji: '🚀' },
+            { letter: 'S', name: { en: 'Sun', bn: 'সূর্য' }, emoji: '☀️' },
+            { letter: 'T', name: { en: 'Train', bn: 'ট্রেন' }, emoji: '🚂' },
+            { letter: 'U', name: { en: 'Umbrella', bn: 'ছাতা' }, emoji: '☔' },
+            { letter: 'V', name: { en: 'Violin', bn: 'বেহালা' }, emoji: '🎻' },
+            { letter: 'W', name: { en: 'Watch', bn: 'ঘড়ি' }, emoji: '⌚' },
+            { letter: 'X', name: { en: 'Xylophone', bn: 'জাইলোফোন' }, emoji: '🥁' }, // Using drum
+            { letter: 'Y', name: { en: 'Yoyo', bn: 'ইয়ো-ইয়ো' }, emoji: '🪀' },
+            { letter: 'Z', name: { en: 'Zebra', bn: 'জেব্রা' }, emoji: '🦓' }
+        ];
+
+        // --- Language & Speech ---
+        const speech = window.speechSynthesis;
+        let voice = null;
+        const banglaNumberChars = [
+            '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯', '১০',
+            '১১', '১২', '১৩', '১৪', '১৫', '১৬', '১৭', '১৮', '১৯', '২০',
+            '২১', '২২', '২৩', '২৪', '২৫', '২৬', '২৭', '২৮', '২৯', '৩০'
+        ];
+        const banglaDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+
+        const translations = {
+            en: {
+                title: "Learning Game",
+                find: "Let's find",
+                oops: "Oops! Try again.",
+                yay: "YAY! You found",
+                next: "Next!",
+                draw: "Now, try to draw it!",
+                clear: "Clear",
+                modeCounting: "Counting",
+                modeAddition: "Addition (+)",
+                modeSubtraction: "Subtraction (-)",
+                modeMultiplication: "Multiplication (×)",
+                modeDivision: "Division (÷)",
+                modeAlphabet: "Alphabet (A-Z)",
+                whatIs: "What is"
+            },
+            bn: {
+                title: "শিক্ষণ খেলা",
+                find: "চলো",
+                oops: "উফ! আবার চেষ্টা কর।",
+                yay: "দারুণ! তুমি পেয়েছ",
+                next: "পরবর্তী!",
+                draw: "এখন, এটা আঁকার চেষ্টা কর!",
+                clear: "মুছে ফেল",
+                modeCounting: "গণনা",
+                modeAddition: "যোগ (+)",
+                modeSubtraction: "বিয়োগ (-)",
+                modeMultiplication: "গুণ (×)",
+                modeDivision: "ভাগ (÷)",
+                modeAlphabet: "বর্ণমালা (A-Z)",
+                whatIs: "কত হয়"
+            }
+        };
+
+        // --- Audio Context for Sound Effects ---
+        let audioCtx;
+        try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        } catch (e) {
+            console.warn("Web Audio API is not supported in this browser");
+        }
+        
+        /**
+         * Converts a number to Bangla digits
+         * @param {number} num - The number to convert
+         */
+        function toBangla(num) {
+            return num.toString().split('').map(digit => banglaDigits[parseInt(digit)]).join('');
+        }
+
+        /**
+         * Plays a sound effect
+         * @param {string} type - 'correct', 'wrong', or 'win'
+         */
+        function playSound(type) {
+            if (!audioCtx) return;
+            // ... (Sound playing logic remains the same) ...
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            oscillator.type = 'triangle'; // A softer sound
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime); // Low volume
+
+            if (type === 'correct') {
+                oscillator.frequency.setValueAtTime(440, audioCtx.currentTime); // A4
+                gainNode.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.2);
+            } else if (type === 'wrong') {
+                oscillator.frequency.setValueAtTime(220, audioCtx.currentTime); // A3
+                gainNode.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+            } else if (type === 'win') {
+                // Quick ascending notes
+                oscillator.frequency.setValueAtTime(330, audioCtx.currentTime); // E4
+                oscillator.frequency.linearRampToValueAtTime(660, audioCtx.currentTime + 0.2); // E5
+                gainNode.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+            }
+
+            oscillator.start(audioCtx.currentTime);
+            oscillator.stop(audioCtx.currentTime + 0.3);
+        }
+
+        /**
+         * Speaks a text in the selected language
+         * @param {string} text - The text to speak
+         * @param {Function} [onEndCallback] - Optional callback when speech ends
+         */
+        function speak(text, onEndCallback) {
+            if (!speech || !voice) {
+                if(onEndCallback) onEndCallback();
+                return;
+            }
+            // ... (Speech logic remains the same) ...
+            speech.cancel(); 
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.voice = voice;
+            utterance.lang = currentLanguage === 'bn' ? 'bn-BD' : 'en-US';
+            utterance.pitch = 1.1;
+            utterance.rate = 0.9;
+
+            let ended = false;
+            if (onEndCallback) {
+                utterance.onend = () => {
+                    if (!ended) {
+                        ended = true;
+                        onEndCallback();
+                    }
+                };
+            }
+            
+            setTimeout(() => {
+                if (onEndCallback && !ended) {
+                    ended = true;
+                    onEndCallback();
+                }
+            }, 2500); 
+
+            speech.speak(utterance);
+        }
+
+        /**
+         * Loads speech synthesis voices and selects the best one
+         */
+        function loadVoices() {
+            let voices = speech.getVoices();
+            if (voices.length > 0) {
+                // ... (Voice loading logic remains the same) ...
+                if (currentLanguage === 'bn') {
+                    voice = voices.find(v => v.lang.startsWith('bn'));
+                } else {
+                    voice = voices.find(v => v.lang.startsWith('en-US')) || voices.find(v => v.lang.startsWith('en'));
+                }
+                
+                if (!voice) {
+                    voice = voices.find(v => v.lang.startsWith(currentLanguage)) || voices[0];
+                }
+            }
+        }
+
+        /**
+         * Sets the game language
+         * @param {string} lang - 'en' or 'bn'
+         */
+        function setLanguage(lang) {
+            currentLanguage = lang;
+
+            // Update voices
+            loadVoices();
+            
+            if (lang === 'bn') {
+                langButtonBN.disabled = true;
+                langButtonBN.classList.add('opacity-50');
+                langButtonEN.disabled = false;
+                langButtonEN.classList.remove('opacity-50');
+            } else {
+                langButtonEN.disabled = true;
+                langButtonEN.classList.add('opacity-50');
+                langButtonBN.disabled = false;
+                langButtonBN.classList.remove('opacity-50');
+            }
+
+            // Update all UI text
+            const t = translations[lang];
+            gameTitle.textContent = t.title;
+            nextButton.textContent = t.next;
+            drawInstruction.textContent = t.draw;
+            clearButton.textContent = t.clear;
+            document.getElementById('mode-counting').textContent = t.modeCounting;
+            document.getElementById('mode-addition').textContent = t.modeAddition;
+            document.getElementById('mode-subtraction').textContent = t.modeSubtraction;
+            document.getElementById('mode-multiplication').textContent = t.modeMultiplication;
+            document.getElementById('mode-division').textContent = t.modeDivision;
+            document.getElementById('mode-alphabet').textContent = t.modeAlphabet;
+            
+            // Reload level to update instructions
+            loadCurrentGame();
+        }
+
+        /**
+         * Sets the game mode
+         * @param {string} mode - 'counting', 'addition', 'multiplication', etc.
+         */
+        function setGameMode(mode) {
+            currentGameMode = mode;
+            currentLevel = 1;
+            loadCurrentGame();
+        }
+
+        /**
+         * Resizes and styles the drawing canvas
+         */
+        function resizeCanvas() {
+            const rect = drawCanvasWrapper.getBoundingClientRect();
+            drawCanvas.width = rect.width;
+            drawCanvas.height = rect.height;
+            // Set drawing style
+            drawNumberGuide(); // Redraw guide on resize
+        }
+
+        /**
+         * Clears the drawing canvas
+         */
+        function clearCanvas() {
+            ctx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+        }
+
+        /**
+         * Clears canvas and draws the number/letter guide
+         */
+        function drawNumberGuide() {
+            // 1. Clear everything
+            clearCanvas();
+
+            // 2. Get the item to draw
+            let itemToDrawDisplay;
+            if (typeof itemToTrace === 'number') {
+                if (itemToTrace === 0) itemToTrace = 1; // Failsafe
+                itemToDrawDisplay = (currentLanguage === 'bn') ? toBangla(itemToTrace) : itemToTrace.toString();
+            } else {
+                // It's a string (letter)
+                itemToDrawDisplay = itemToTrace; 
+            }
+            
+            // 3. Set style for the guide
+            const canvasHeight = drawCanvas.height;
+            if (canvasHeight === 0) return; 
+            
+            const fontSize = Math.floor(canvasHeight * 0.75); // 75% of canvas height
+            ctx.fillStyle = '#f3f4f6'; // bg-gray-100
+            ctx.font = `bold ${fontSize}px Inter, 'Kalpurush', sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            // 4. Draw the guide number/letter
+            ctx.fillText(itemToDrawDisplay, drawCanvas.width / 2, drawCanvas.height / 2);
+
+            // 5. Reset style for user's drawing
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 10;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+        }
+
+
+        // ... (Drawing event functions: getEventCoords, startDrawing, draw, stopDrawing remain the same) ...
+        function getEventCoords(e) {
+            const rect = drawCanvas.getBoundingClientRect();
+            let event = e;
+            if (e.touches) {
+                event = e.touches[0];
+            }
+            return {
+                x: event.clientX - rect.left,
+                y: event.clientY - rect.top
+            };
+        }
+        function startDrawing(e) {
+            e.preventDefault();
+            isDrawing = true;
+            const { x, y } = getEventCoords(e);
+            [lastX, lastY] = [x, y];
+        }
+        function draw(e) {
+            if (!isDrawing) return;
+            e.preventDefault();
+            const { x, y } = getEventCoords(e);
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(x, y);
+            ctx.stroke();
+            [lastX, lastY] = [x, y];
+        }
+        function stopDrawing() {
+            isDrawing = false;
+        }
+
+        /**
+         * Gets a random item from an array
+         * @param {Array} arr - The array
+         */
+        function getRandomItem(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        /**
+         * Shuffles an array in place
+         * @param {Array} array - The array to shuffle
+         */
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        /**
+         * Creates a confetti burst effect
+         */
+        function createConfetti() {
+            // ... (Confetti logic remains the same) ...
+            for (let i = 0; i < 50; i++) {
+                const confetti = document.createElement('div');
+                confetti.classList.add('confetti');
+                const x = (Math.random() - 0.5) * 300;
+                const y = (Math.random() - 0.5) * 300;
+                confetti.style.backgroundColor = `hsl(${Math.random() * 360}, 100%, 50%)`;
+                confetti.style.transform = `translate(${x}px, ${y - 100}px) rotate(${Math.random() * 360}deg)`;
+                
+                const wrapper = document.createElement('div');
+                wrapper.style.position = 'absolute';
+                wrapper.style.animation = `fall 1s ${i * 0.01}s ease-out forwards`;
+                wrapper.appendChild(confetti);
+                confettiContainer.appendChild(wrapper);
+
+                setTimeout(() => {
+                    wrapper.remove();
+                }, 1100); 
+            }
+        }
+        
+        /**
+         * Loads the correct game level based on the current mode
+         */
+        function loadCurrentGame() {
+            // 1. Reset common UI
+            feedbackMessage.textContent = '';
+            nextButton.classList.add('hidden');
+            
+            // 2. Set item to trace (defaults to level number)
+            itemToTrace = currentLevel;
+            
+            // 3. Draw number guide
+            drawNumberGuide(); 
+
+            // 4. Change colors
+            colorIndex = (currentLevel - 1) % colors.length;
+            const c = colors[colorIndex];
+            // Remove old colors
+            body.classList.remove(...colors.map(co => co.bg), ...colors.map(co => co.text));
+            numberDisplay.classList.remove(...colors.map(co => co.display));
+            gameTitle.classList.remove(...colors.map(co => co.title));
+            // Add new colors
+            body.classList.add(c.bg, c.text);
+            numberDisplay.classList.add(c.display);
+            gameTitle.classList.add(c.title);
+
+            // 5. Load the specific game mode
+            if (currentGameMode === 'counting') {
+                loadCountingLevel();
+            } else if (currentGameMode === 'addition') {
+                loadAdditionLevel();
+            } else if (currentGameMode === 'subtraction') {
+                loadSubtractionLevel();
+            } else if (currentGameMode === 'multiplication') {
+                loadMultiplicationLevel();
+            } else if (currentGameMode === 'division') {
+                loadDivisionLevel();
+            } else if (currentGameMode === 'alphabet') {
+                loadAlphabetLevel();
+            }
+        }
+        
+        /**
+         * Loads the counting game level
+         */
+        function loadCountingLevel() {
+            // 1. Reset state
+            countFound = 0;
+            objects = [];
+            currentNumberToFind = ((currentLevel - 1) % maxObjects) + 1;
+            
+            // 2. Clear UI
+            objectContainer.innerHTML = '';
+            
+            // 3. Pick target emoji
+            currentEmoji = getRandomItem(emojis);
+            
+            // 4. Populate objects array
+            for (let i = 0; i < currentNumberToFind; i++) {
+                objects.push({ id: i, emoji: currentEmoji, isTarget: true });
+            }
+            for (let i = 0; i < 3; i++) {
+                let distractorEmoji = getRandomItem(emojis);
+                while (distractorEmoji === currentEmoji) {
+                    distractorEmoji = getRandomItem(emojis);
+                }
+                objects.push({ id: `d${i}`, emoji: distractorEmoji, isTarget: false });
+            }
+            shuffleArray(objects);
+
+            // 5. Update UI Text
+            const t = translations[currentLanguage];
+            const currentLevelDisplay = (currentLanguage === 'bn') ? toBangla(currentLevel) : currentLevel;
+            const numberToFindDisplay = (currentLanguage === 'bn') ? toBangla(currentNumberToFind) : currentNumberToFind;
+
+            numberDisplay.textContent = currentLevelDisplay;
+            
+            let instruction = `${t.find} ${numberToFindDisplay} ${currentEmoji}!`;
+            if (currentLanguage === 'bn') {
+                instruction = `${t.find} ${numberToFindDisplay} ${currentEmoji} খুঁজে বের করি!`;
+            }
+            instructionText.textContent = instruction;
+
+            // 6. Display objects
+            objects.forEach(obj => {
+                const objElement = document.createElement('button');
+                objElement.textContent = obj.emoji;
+                objElement.className = "text-5xl p-3 rounded-lg hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-transform transform hover:scale-110";
+                objElement.dataset.id = obj.id;
+                objElement.dataset.isTarget = obj.isTarget;
+                objElement.addEventListener('click', handleObjectClick);
+                objectContainer.appendChild(objElement);
+            });
+            
+            // 7. Speak instructions
+            const levelSpeak = (currentLanguage === 'bn') ? toBangla(currentLevel) : currentLevel.toString();
+            speak(levelSpeak, () => {
+                setTimeout(() => {
+                    speak(instructionText.textContent);
+                }, 300); 
+            });
+        }
+
+        /**
+         * Loads an addition game level
+         */
+        function loadAdditionLevel() {
+            const t = translations[currentLanguage];
+            objectContainer.innerHTML = '';
+
+            // 1. Generate problem
+            const num1 = Math.floor(Math.random() * 10) + 1;
+            const num2 = Math.floor(Math.random() * 10) + 1;
+            currentAnswer = num1 + num2;
+
+            // 2. Update UI text
+            const currentLevelDisplay = (currentLanguage === 'bn') ? toBangla(currentLevel) : currentLevel;
+            numberDisplay.textContent = currentLevelDisplay;
+            
+            let instruction = `${t.whatIs} ${num1} + ${num2} ?`;
+            if (currentLanguage === 'bn') {
+                instruction = `${toBangla(num1)} + ${toBangla(num2)} = ? ${t.whatIs}`;
+            }
+            instructionText.textContent = instruction;
+
+            // 3. Generate answers
+            let answers = [
+                { value: currentAnswer, isCorrect: true },
+                { value: currentAnswer + 1, isCorrect: false },
+                { value: currentAnswer - 1 < 0 ? currentAnswer + 2 : currentAnswer - 1, isCorrect: false }
+            ];
+            shuffleArray(answers);
+
+            // 4. Display answers
+            answers.forEach(ans => {
+                const ansElement = document.createElement('button');
+                ansElement.textContent = (currentLanguage === 'bn') ? toBangla(ans.value) : ans.value;
+                ansElement.className = "text-5xl font-bold p-4 rounded-lg bg-gray-100 hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-transform transform hover:scale-110";
+                ansElement.dataset.isCorrect = ans.isCorrect;
+                ansElement.addEventListener('click', handleAnswerClick);
+                objectContainer.appendChild(ansElement);
+            });
+
+            // 5. Speak
+            speak(instructionText.textContent);
+        }
+
+        /**
+         * Loads a subtraction game level
+         */
+        function loadSubtractionLevel() {
+            const t = translations[currentLanguage];
+            objectContainer.innerHTML = '';
+
+            // 1. Generate problem, ensuring num1 >= num2
+            let num1 = Math.floor(Math.random() * 10) + 1;
+            let num2 = Math.floor(Math.random() * 10) + 1;
+            
+            if (num1 < num2) {
+                [num1, num2] = [num2, num1]; // Swap them
+            }
+
+            currentAnswer = num1 - num2;
+
+            // 2. Update UI text
+            const currentLevelDisplay = (currentLanguage === 'bn') ? toBangla(currentLevel) : currentLevel;
+            numberDisplay.textContent = currentLevelDisplay;
+            
+            let instruction = `${t.whatIs} ${num1} - ${num2} ?`;
+            if (currentLanguage === 'bn') {
+                instruction = `${toBangla(num1)} - ${toBangla(num2)} = ? ${t.whatIs}`;
+            }
+            instructionText.textContent = instruction;
+
+            // 3. Generate answers
+            let answers = [
+                { value: currentAnswer, isCorrect: true },
+                { value: currentAnswer + 1, isCorrect: false },
+                { value: currentAnswer + 2, isCorrect: false } // Avoid negative numbers
+            ];
+            // Fix for 0 case
+            if (currentAnswer === 0) {
+                 answers[2].value = 2;
+            }
+            
+            shuffleArray(answers);
+
+            // 4. Display answers
+            answers.forEach(ans => {
+                const ansElement = document.createElement('button');
+                ansElement.textContent = (currentLanguage === 'bn') ? toBangla(ans.value) : ans.value;
+                ansElement.className = "text-5xl font-bold p-4 rounded-lg bg-gray-100 hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-transform transform hover:scale-110";
+                ansElement.dataset.isCorrect = ans.isCorrect;
+                ansElement.addEventListener('click', handleAnswerClick);
+                objectContainer.appendChild(ansElement);
+            });
+
+            // 5. Speak
+            speak(instructionText.textContent);
+        }
+
+        /**
+         * Loads a multiplication game level
+         */
+        function loadMultiplicationLevel() {
+            const t = translations[currentLanguage];
+            objectContainer.innerHTML = '';
+
+            // 1. Generate problem (simple numbers)
+            const num1 = Math.floor(Math.random() * 5) + 1;
+            const num2 = Math.floor(Math.random() * 5) + 1;
+            currentAnswer = num1 * num2;
+
+            // 2. Update UI text
+            const currentLevelDisplay = (currentLanguage === 'bn') ? toBangla(currentLevel) : currentLevel;
+            numberDisplay.textContent = currentLevelDisplay;
+            
+            let instruction = `${t.whatIs} ${num1} × ${num2} ?`;
+            if (currentLanguage === 'bn') {
+                instruction = `${toBangla(num1)} × ${toBangla(num2)} = ? ${t.whatIs}`;
+            }
+            instructionText.textContent = instruction;
+
+            // 3. Generate answers
+            let answers = [
+                { value: currentAnswer, isCorrect: true },
+                { value: currentAnswer + num1, isCorrect: false },
+                { value: (currentAnswer - num1 < 0) ? currentAnswer + num2 : currentAnswer - num1, isCorrect: false }
+            ];
+            shuffleArray(answers);
+
+            // 4. Display answers
+            answers.forEach(ans => {
+                const ansElement = document.createElement('button');
+                ansElement.textContent = (currentLanguage === 'bn') ? toBangla(ans.value) : ans.value;
+                ansElement.className = "text-5xl font-bold p-4 rounded-lg bg-gray-100 hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-transform transform hover:scale-110";
+                ansElement.dataset.isCorrect = ans.isCorrect;
+                ansElement.addEventListener('click', handleAnswerClick);
+                objectContainer.appendChild(ansElement);
+            });
+
+            // 5. Speak
+            speak(instructionText.textContent);
+        }
+
+        /**
+         * Loads a division game level
+         */
+        function loadDivisionLevel() {
+            const t = translations[currentLanguage];
+            objectContainer.innerHTML = '';
+
+            // 1. Generate problem (whole numbers)
+            // Generate answer and num2 first, then calculate num1
+            const answer = Math.floor(Math.random() * 5) + 1; // Answer 1-5
+            const num2 = Math.floor(Math.random() * 5) + 1; // Divisor 1-5
+            const num1 = answer * num2; // This ensures num1 is perfectly divisible
+            currentAnswer = answer;
+
+            // 2. Update UI text
+            const currentLevelDisplay = (currentLanguage === 'bn') ? toBangla(currentLevel) : currentLevel;
+            numberDisplay.textContent = currentLevelDisplay;
+            
+            let instruction = `${t.whatIs} ${num1} ÷ ${num2} ?`;
+            if (currentLanguage === 'bn') {
+                instruction = `${toBangla(num1)} ÷ ${toBangla(num2)} = ? ${t.whatIs}`;
+            }
+            instructionText.textContent = instruction;
+
+            // 3. Generate answers
+            let answers = [
+                { value: currentAnswer, isCorrect: true },
+                { value: currentAnswer + 1, isCorrect: false },
+                { value: (currentAnswer - 1 < 1) ? currentAnswer + 2 : currentAnswer - 1, isCorrect: false } // Avoid 0 or negative
+            ];
+            shuffleArray(answers);
+
+            // 4. Display answers
+            answers.forEach(ans => {
+                const ansElement = document.createElement('button');
+                ansElement.textContent = (currentLanguage === 'bn') ? toBangla(ans.value) : ans.value;
+                ansElement.className = "text-5xl font-bold p-4 rounded-lg bg-gray-100 hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-transform transform hover:scale-110";
+                ansElement.dataset.isCorrect = ans.isCorrect;
+                ansElement.addEventListener('click', handleAnswerClick);
+                objectContainer.appendChild(ansElement);
+            });
+
+            // 5. Speak
+            speak(instructionText.textContent);
+        }
+
+        /**
+         * Loads an alphabet game level
+         */
+        function loadAlphabetLevel() {
+            // 1. Reset state
+            countFound = 0;
+            objects = [];
+            currentNumberToFind = 1; // Always find 1 correct object
+            
+            // 2. Clear UI
+            objectContainer.innerHTML = '';
+
+            // 3. Get current letter data
+            const levelIndex = (currentLevel - 1) % 26; // Loop A-Z
+            const currentLetterData = alphabetData[levelIndex];
+            currentEmoji = currentLetterData.emoji;
+
+            // 4. Set tracing item and redraw guide
+            itemToTrace = currentLetterData.letter;
+            drawNumberGuide();
+
+            // 5. Populate objects array
+            objects.push({ id: 0, emoji: currentLetterData.emoji, isTarget: true });
+            
+            // 6. Get 3 distractor emojis
+            const allAlphabetEmojis = alphabetData.map(d => d.emoji);
+            let distractors = [];
+            while (distractors.length < 3) {
+                let randomEmoji = getRandomItem(allAlphabetEmojis);
+                if (randomEmoji !== currentEmoji && !distractors.includes(randomEmoji)) {
+                    distractors.push(randomEmoji);
+                }
+            }
+            distractors.forEach((emoji, i) => {
+                objects.push({ id: `d${i}`, emoji: emoji, isTarget: false });
+            });
+            
+            shuffleArray(objects);
+
+            // 7. Update UI Text
+            const t = translations[currentLanguage];
+            numberDisplay.textContent = currentLetterData.letter;
+            
+            const objectName = currentLetterData.name[currentLanguage];
+            let instruction = `${t.find} ${objectName}!`;
+            if (currentLanguage === 'bn') {
+                instruction = `${t.find} ${objectName} খুঁজে বের করি!`;
+            }
+            instructionText.textContent = instruction;
+
+            // 8. Display objects
+            objects.forEach(obj => {
+                const objElement = document.createElement('button');
+                objElement.textContent = obj.emoji;
+                objElement.className = "text-5xl p-3 rounded-lg hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-transform transform hover:scale-110";
+                objElement.dataset.id = obj.id;
+                objElement.dataset.isTarget = obj.isTarget;
+                objElement.addEventListener('click', handleObjectClick);
+                objectContainer.appendChild(objElement);
+            });
+            
+            // 9. Speak instructions
+            speak(currentLetterData.letter, () => {
+                setTimeout(() => {
+                    speak(instructionText.textContent);
+                }, 300); 
+            });
+        }
+
+
+        /**
+         * Handles clicking on a counting or alphabet object
+         * @param {Event} e - The click event
+         */
+        function handleObjectClick(e) {
+            const t = translations[currentLanguage];
+            const button = e.currentTarget;
+
+            // Clear any previous feedback
+            feedbackMessage.textContent = '';
+            feedbackMessage.classList.remove('shake', 'text-red-500', 'text-green-500');
+
+            if (button.dataset.isTarget === 'true') {
+                // --- CORRECT ---
+                countFound++;
+                button.disabled = true;
+                button.style.opacity = '0.3'; // Fade out
+                playSound('correct');
+
+                if (countFound === currentNumberToFind) {
+                    // --- WIN ---
+                    playSound('win');
+                    createConfetti();
+                    
+                    // Create the correct "YAY" message based on game mode
+                    let yayMessageSubject;
+                    if (currentGameMode === 'counting') {
+                        yayMessageSubject = (currentLanguage === 'bn') ? toBangla(currentLevel) : currentLevel.toString();
+                    } else if (currentGameMode === 'alphabet') {
+                        const levelIndex = (currentLevel - 1) % 26;
+                        yayMessageSubject = alphabetData[levelIndex].letter;
+                    }
+
+                    const yayText = `${t.yay} ${yayMessageSubject}!`;
+                    
+                    feedbackMessage.textContent = yayText;
+                    feedbackMessage.classList.add('text-green-500', 'bounce-in');
+                    nextButton.classList.remove('hidden');
+                    nextButton.classList.add('bounce-in');
+                    
+                    speak(yayText);
+
+                    // Disable all buttons
+                    objectContainer.querySelectorAll('button').forEach(btn => btn.disabled = true);
+                }
+            } else {
+                // --- WRONG ---
+                playSound('wrong');
+                feedbackMessage.textContent = t.oops;
+                feedbackMessage.classList.add('text-red-500', 'shake');
+                speak(t.oops);
+                // Remove shake animation after it finishes
+                setTimeout(() => feedbackMessage.classList.remove('shake'), 300);
+            }
+        }
+
+        /**
+         * Handles clicking on a math answer
+         * @param {Event} e - The click event
+         */
+        function handleAnswerClick(e) {
+            const t = translations[currentLanguage];
+            const button = e.currentTarget;
+
+            feedbackMessage.textContent = '';
+            feedbackMessage.classList.remove('shake', 'text-red-500', 'text-green-500');
+
+            if (button.dataset.isCorrect === 'true') {
+                // --- WIN ---
+                playSound('win');
+                createConfetti();
+
+                // Set tracing item to the ANSWER
+                itemToTrace = currentAnswer;
+                drawNumberGuide(); // Redraw guide with the answer
+
+                // BUG FIX: Use the 'currentAnswer' for the YAY message, not the 'currentLevel'.
+                const answerDisplay = (currentLanguage === 'bn') ? toBangla(currentAnswer) : currentAnswer.toString();
+                const yayText = `${t.yay} ${answerDisplay}!`; 
+                    
+                feedbackMessage.textContent = yayText;
+                feedbackMessage.classList.add('text-green-500', 'bounce-in');
+                nextButton.classList.remove('hidden');
+                nextButton.classList.add('bounce-in');
+                    
+                speak(yayText);
+
+                // Disable all buttons
+                objectContainer.querySelectorAll('button').forEach(btn => {
+                    btn.disabled = true;
+                    if (btn.dataset.isCorrect !== 'true') {
+                        btn.style.opacity = '0.3';
+                    }
+                });
+
+            } else {
+                // --- WRONG ---
+                playSound('wrong');
+                feedbackMessage.textContent = t.oops;
+                feedbackMessage.classList.add('text-red-500', 'shake');
+                speak(t.oops);
+                button.disabled = true; // Disable wrong answer
+                button.style.opacity = '0.3';
+                setTimeout(() => feedbackMessage.classList.remove('shake'), 300);
+            }
+        }
+
+        /**
+         * Loads the next level
+         */
+        function nextLevel() {
+            currentLevel++;
+            if (currentGameMode === 'counting' && currentLevel > maxLevel) {
+                currentLevel = 1; // Loop back to start for counting
+            } else if (currentGameMode !== 'counting' && currentLevel > maxLevel) {
+                // For other modes, we can just keep going or loop. Let's loop.
+                currentLevel = 1;
+            }
+            
+            // For alphabet, maxLevel is 26, but currentLevel can go to 30.
+            // The modulo operator (%) in loadAlphabetLevel handles this perfectly.
+            
+            loadCurrentGame();
+        }
+        
+        /**
+         * Initializes the game
+         */
+        function initGame() {
+            // Load voices
+            if (speech.onvoiceschanged !== undefined) {
+                speech.onvoiceschanged = loadVoices;
+            }
+            loadVoices();
+            
+            // Set initial language and load level
+            setLanguage('en');
+            
+            // Setup canvas
+            resizeCanvas();
+        }
+
+        // --- Event Listeners ---
+        nextButton.addEventListener('click', nextLevel);
+        window.addEventListener('resize', resizeCanvas);
+        langButtonEN.addEventListener('click', () => setLanguage('en'));
+        langButtonBN.addEventListener('click', () => setLanguage('bn'));
+        gameModeSelect.addEventListener('change', (e) => setGameMode(e.target.value));
+        
+        // Drawing Event Listeners
+        clearButton.addEventListener('click', drawNumberGuide); // Reset guide on clear
+        
+        // Mouse events
+        drawCanvas.addEventListener('mousedown', startDrawing);
+        drawCanvas.addEventListener('mousemove', draw);
+        drawCanvas.addEventListener('mouseup', stopDrawing);
+        drawCanvas.addEventListener('mouseout', stopDrawing);
+        
+        // Touch events
+        drawCanvas.addEventListener('touchstart', startDrawing);
+        drawCanvas.addEventListener('touchmove', draw);
+        drawCanvas.addEventListener('touchend', stopDrawing);
+        drawCanvas.addEventListener('touchcancel', stopDrawing);
+
+        // --- Start Game ---
+        initGame();
+
+    </script>
+</body>
+</html>
+
